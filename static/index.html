@@ -1,0 +1,761 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kube Installer</title>
+<link rel="icon" href="/logo.svg" type="image/svg+xml">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#1d2433;font-size:13px;background:#f6f7fb;height:100vh;overflow:hidden}
+.app{height:100vh;display:flex;flex-direction:column}
+.top{height:60px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 24px;background:#fff;border-bottom:1px solid #e3e7ef}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:16px;white-space:nowrap}
+.logo{width:28px;height:28px;border-radius:8px;display:block}
+.cluster{display:flex;align-items:center;gap:8px;color:#6b7385;font-size:12px;font-weight:600}
+.actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.main{flex:1;display:flex;gap:18px;padding:18px 24px;min-height:0}
+.left{flex:1;min-width:0;display:flex;flex-direction:column;gap:14px;min-height:0}
+.right{width:380px;flex-shrink:0;display:flex;flex-direction:column;gap:14px;overflow:auto}
+.card{background:#fff;border:1px solid #e3e7ef;border-radius:12px}
+.card-h{padding:12px 16px;font-weight:700;font-size:14px;border-bottom:1px solid #e3e7ef;display:flex;justify-content:space-between;align-items:center}
+.hd,.row{display:grid;grid-template-columns:1.4fr 1fr .8fr 1fr;gap:8px;align-items:center;padding:10px 16px}
+.hd{font-size:12px;font-weight:600;color:#6b7385}
+.row{border-top:1px solid #e3e7ef;cursor:pointer}
+.row:hover{background:#fafbff}
+.row.sel{background:#f1f5ff;box-shadow:inset 3px 0 0 #326ce5}
+.name{font-weight:600}
+.sub{font-size:11px;color:#6b7385;margin-top:2px}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
+.muted{color:#6b7385;font-weight:500;font-size:12px}
+.pill{display:inline-block;padding:2px 10px;border-radius:999px;font-size:11px;font-weight:600;white-space:nowrap}
+.p-master{background:#e8efff;color:#1f4fb8}
+.p-worker{background:#eef6ea;color:#2f6b1f}
+.s-ok{background:#e6f4ea;color:#1e7b34}
+.s-run{background:#fff4e0;color:#8a5200}
+.s-idle{background:#eef1f6;color:#4a5366}
+.s-warn{background:#fdf3e1;color:#8a5a00}
+.s-err{background:#fdebec;color:#a4262c}
+.btn{border:0;border-radius:8px;padding:8px 13px;font-size:13px;font-weight:600;font-family:inherit;cursor:pointer;white-space:nowrap}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.primary{background:#326ce5;color:#fff}
+.ghost{background:#eef1f6;color:#1d2433}
+.danger{background:#fdebec;color:#a4262c}
+.pad{padding:16px;display:flex;flex-direction:column;gap:12px}
+.block{display:flex;flex-direction:column;gap:8px}
+.field{display:block;font-size:12px;color:#4a5366;font-weight:600}
+.input{display:block;width:100%;margin-top:5px;padding:8px 10px;border:1px solid #d5dbe6;border-radius:8px;font:inherit;font-size:13px;color:#1d2433;background:#fff}
+.input.small{width:170px;margin-top:0;padding:6px 9px}
+.rb{flex:1;padding:8px;border:1px solid #d5dbe6;border-radius:8px;text-align:center;font-size:13px;color:#4a5366;cursor:pointer}
+.rb.on{border:2px solid #326ce5;color:#1f4fb8;background:#f3f6ff;font-weight:600}
+.log{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.logbody{margin:0;padding:12px 16px;color:#9fe3b0;background:#0f1420;font-size:12px;line-height:1.65;font-family:ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow:auto;flex:1;min-height:0;border-radius:0 0 12px 12px}
+.hint{font-size:11px;color:#6b7385}
+.warn{font-size:12px;color:#8a5a00;background:#fdf3e1;border-radius:8px;padding:9px 11px}
+.err{font-size:12px;color:#a4262c;font-weight:600;min-height:16px}
+.join{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11px;background:#f6f7fb;border-radius:8px;padding:9px;word-break:break-all}
+.empty{padding:24px;text-align:center;color:#6b7385}
+.nav{display:flex;gap:4px;background:#eef1f6;padding:3px;border-radius:10px}
+.navb{border:0;background:transparent;padding:6px 12px;border-radius:8px;font:inherit;font-size:13px;font-weight:600;color:#4a5366;cursor:pointer;white-space:nowrap}
+.navb.on{background:#fff;color:#1d2433;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.view{flex:1;min-height:0;display:flex}
+.view>.main{flex:1}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="top">
+    <div style="display:flex;align-items:center;gap:22px;min-width:0">
+      <div class="brand"><img class="logo" src="/logo.svg" alt="">Kube Installer</div>
+      <div class="cluster">Cluster
+        <input id="clusterName" class="input small" value="" onchange="setCluster(this.value)">
+      </div>
+    </div>
+    <nav class="nav">
+      <button class="navb on" data-v="nodes" onclick="switchView('nodes')">Nœuds</button>
+      <button class="navb" data-v="tenants" onclick="switchView('tenants')">Espaces de noms</button>
+      <button class="navb" data-v="vc" onclick="switchView('vc')">vclusters</button>
+    </nav>
+    <div id="nodeActions" class="actions">
+      <button class="btn ghost" onclick="testAll()">Tester les connexions SSH</button>
+      <button class="btn ghost" onclick="post('/api/verify')">Vérifier le cluster</button>
+      <button id="startBtn" class="btn primary" onclick="post('/api/install')">Démarrer l'installation</button>
+    </div>
+  </header>
+
+  <div id="view-nodes" class="view"><div class="main">
+    <section class="left">
+      <div class="card" style="flex-shrink:0">
+        <div class="card-h">Nœuds <span id="summary" class="muted"></span></div>
+        <div class="hd"><div>Nom</div><div>Adresse IP</div><div>Rôle</div><div>Statut</div></div>
+        <div id="nodeRows"></div>
+        <div id="noNodes" class="empty" style="display:none">Aucun nœud. Ajoutez un master pour commencer.</div>
+      </div>
+      <div class="card log">
+        <div class="card-h">Journal : <span id="selName"></span></div>
+        <pre id="selLog" class="logbody">Aucun nœud sélectionné</pre>
+      </div>
+    </section>
+
+    <aside class="right">
+      <div class="card pad">
+        <div style="font-weight:700;font-size:14px">Ajouter un nœud</div>
+        <label class="field">Adresse IP
+          <input id="fIp" class="input" placeholder="192.168.64.195">
+        </label>
+        <label class="field">Nom d'hôte (facultatif)
+          <input id="fName" class="input" placeholder="k8s-worker2">
+        </label>
+        <label class="field">Utilisateur SSH
+          <input id="fUser" class="input" value="root">
+        </label>
+        <label class="field">Mot de passe SSH (facultatif si clé)
+          <input id="fPass" class="input" type="password" autocomplete="off">
+        </label>
+        <label class="field">Mot de passe sudo (facultatif si NOPASSWD)
+          <input id="fSudo" class="input" type="password" autocomplete="off">
+        </label>
+        <div class="field">Rôle</div>
+        <div style="display:flex;gap:8px;margin-top:-6px">
+          <div id="rbMaster" class="rb" onclick="setRole('master')">Master</div>
+          <div id="rbWorker" class="rb on" onclick="setRole('worker')">Worker</div>
+        </div>
+        <div class="hint">Le premier nœud doit être un master. Un nœud dont l'IP finit par .254 échoue en test SSH (utile pour tester l'interface).</div>
+        <label class="field" style="flex-direction:row;align-items:center;gap:8px"><input id="fAdopt" type="checkbox"> Master déjà installé : conserver sa configuration (aucune modification)</label>
+        <div id="formErr" class="err"></div>
+        <button class="btn primary" onclick="addNode()">Ajouter et tester la connexion SSH</button>
+      </div>
+
+      <div class="card pad" id="detail">
+        <div id="detailEmpty" class="empty">Sélectionnez un nœud dans la liste.</div>
+        <div id="detailBody" style="display:none;flex-direction:column;gap:12px">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+            <div id="dName" style="font-weight:700;font-size:14px"></div>
+            <span id="dRole" class="pill"></span>
+          </div>
+          <div class="mono" style="font-size:12px;color:#6b7385"><span id="dIp"></span> · <span id="dStatus" class="pill"></span></div>
+          <div id="dWarn" class="warn" style="display:none"></div>
+          <div id="dConf" style="display:none;border:1px solid #e3e7ef;border-radius:10px;padding:12px 14px"></div>
+          <div class="block">
+            <button id="bTest" class="btn ghost" onclick="act('test')">Tester la connexion SSH</button>
+            <button id="bCordon" class="btn ghost" onclick="act('cordon')">Mettre en maintenance (cordon + drain)</button>
+            <button id="bUncordon" class="btn ghost" onclick="act('uncordon')">Réactiver (uncordon)</button>
+            <button id="bRestart" class="btn ghost" onclick="act('restart')">Redémarrer le nœud</button>
+            <button id="bJoin" class="btn ghost" onclick="act('join')">Générer une commande de join</button>
+            <div id="dJoin" class="join" style="display:none"></div>
+            <button id="bAdopt" class="btn ghost" onclick="toggleAdopt()" style="display:none"></button>
+            <button id="bDetach" class="btn ghost" onclick="detachNode()">Retirer de l'application (nœud non modifié)</button>
+            <button id="bRemove" class="btn danger" onclick="removeNode()">Retirer du cluster</button>
+          </div>
+          <div id="actErr" class="err"></div>
+        </div>
+      </div>
+      <div class="card" style="flex-shrink:0">
+        <div class="card-h">Commande join <span class="muted">token valable 24 h</span></div>
+        <div style="padding:12px 16px;display:flex;flex-direction:column;gap:8px">
+          <div class="mono" id="joinVal" style="word-break:break-all;font-size:12px">(aucune commande récupérée)</div>
+          <div id="joinErr" class="err"></div>
+          <div class="block">
+            <button class="btn ghost" onclick="fetchJoin()">Récupérer la commande join</button>
+            <button id="joinToggle" class="btn ghost" onclick="toggleJoin()" disabled>Afficher</button>
+            <button id="joinCopy" class="btn ghost" onclick="copyJoin()" disabled>Copier</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div></div>
+
+<div id="view-tenants" class="view" style="display:none"><div class="main">
+  <section class="left">
+    <div class="card" style="flex-shrink:0">
+      <div class="card-h">Espaces de noms clients <button class="btn ghost" onclick="loadTenants()">Actualiser</button></div>
+      <div class="hd" style="grid-template-columns:1.2fr 1fr 1fr .8fr"><div>Nom</div><div>CPU utilisé / max</div><div>Mémoire utilisée / max</div><div>Statut</div></div>
+      <div id="tenantRows"></div>
+      <div id="noTenants" class="empty" style="display:none">Aucun espace de noms client. Créez-en un à droite.</div>
+    </div>
+    <div class="card log">
+      <div class="card-h">Détail : <span id="tName"></span></div>
+      <pre id="tDetail" class="logbody">Sélectionnez un espace de noms</pre>
+    </div>
+  </section>
+  <aside class="right">
+    <div class="card pad">
+      <div style="font-weight:700;font-size:14px">Créer un espace de noms</div>
+      <div class="hint">Crée le namespace avec ResourceQuota, LimitRange et NetworkPolicy (trafic entrant autorisé seulement depuis le même namespace).</div>
+      <label class="field">Nom<input id="tNew" class="input" placeholder="client-acme"></label>
+      <label class="field">CPU max<input id="tCpu" class="input" value="2"></label>
+      <label class="field">Mémoire max<input id="tMem" class="input" value="4Gi"></label>
+      <label class="field">Pods max<input id="tPods" class="input" value="20"></label>
+      <div id="tCreateErr" class="err"></div>
+      <button class="btn primary" onclick="createTenant()">Créer l'espace de noms</button>
+    </div>
+    <div class="card pad" id="tActions" style="display:none">
+      <div style="font-weight:700;font-size:14px" id="tTitle"></div>
+      <div class="block">
+        <label class="field">CPU max<input id="qCpu" class="input"></label>
+        <label class="field">Mémoire max<input id="qMem" class="input"></label>
+        <label class="field">Pods max<input id="qPods" class="input"></label>
+        <button class="btn ghost" onclick="updateQuota()">Appliquer le quota</button>
+      </div>
+      <div class="block">
+        <button id="tSusp" class="btn ghost" onclick="suspendTenant()">Suspendre (deployments à 0)</button>
+        <button id="tRes" class="btn ghost" onclick="resumeTenant()">Reprendre</button>
+      </div>
+      <div class="block">
+        <label class="field">Pour supprimer, tapez le nom de l'espace<input id="tConfirm" class="input" autocomplete="off"></label>
+        <button class="btn danger" onclick="deleteTenant()">Supprimer l'espace et tous ses objets</button>
+      </div>
+      <div id="tActErr" class="err"></div>
+    </div>
+  </aside>
+</div></div>
+
+<div id="view-vc" class="view" style="display:none"><div class="main">
+  <section class="left">
+    <div class="card" style="flex-shrink:0">
+      <div class="card-h">Clusters virtuels (vcluster) <button class="btn ghost" onclick="loadVc()">Actualiser</button></div>
+      <div id="vcInstall" class="pad" style="display:none">
+        <div class="warn">La CLI vcluster n'est pas installée sur le master.</div>
+        <button class="btn primary" onclick="installVc()">Installer la CLI vcluster</button>
+      </div>
+      <div class="hd" style="grid-template-columns:1.2fr 1fr .8fr .8fr"><div>Nom</div><div>Namespace hôte</div><div>Statut</div><div>Version</div></div>
+      <div id="vcRows"></div>
+      <div id="noVc" class="empty" style="display:none">Aucun vcluster.</div>
+    </div>
+    <div class="card log">
+      <div class="card-h">Journal vcluster</div>
+      <pre id="vcLog" class="logbody">(vide)</pre>
+    </div>
+  </section>
+  <aside class="right">
+    <div class="card pad">
+      <div style="font-weight:700;font-size:14px">Créer un vcluster</div>
+      <div class="hint">API server Kubernetes dédié, exécuté dans un namespace de ce cluster (vcluster create --connect=false). La création peut prendre plusieurs minutes.</div>
+      <label class="field">Nom<input id="vNew" class="input" placeholder="dev-team-a"></label>
+      <label class="field">Namespace hôte<input id="vNs" class="input" value="vcluster-dev"></label>
+      <div id="vCreateErr" class="err"></div>
+      <button class="btn primary" onclick="createVc()">Créer le vcluster</button>
+    </div>
+    <div class="card pad" id="vcActions" style="display:none">
+      <div style="font-weight:700;font-size:14px" id="vcTitle"></div>
+      <div class="block">
+        <button class="btn ghost" onclick="vcAction('pause')">Mettre en pause</button>
+        <button class="btn ghost" onclick="vcAction('resume')">Reprendre</button>
+      </div>
+      <div class="block">
+        <label class="field">Pour supprimer, tapez le nom du vcluster<input id="vcConfirm" class="input" autocomplete="off"></label>
+        <button class="btn danger" onclick="vcAction('delete')">Supprimer le vcluster</button>
+      </div>
+      <div id="vcActErr" class="err"></div>
+    </div>
+  </aside>
+</div></div>
+</div>
+
+<script>
+let state = { cluster: '', nodes: [] };
+let selectedId = null;
+let role = 'worker';
+let clusterLoaded = false;
+
+const STATUS = {
+  idle: ['Prêt à installer', 's-idle'],
+  testing: ['Test SSH…', 's-run'],
+  waiting: ['En attente', 's-idle'],
+  running: ['En cours', 's-run'],
+  ready: ['Opérationnel', 's-ok'],
+  cordoned: ['En maintenance', 's-warn'],
+  rebooting: ['Redémarrage', 's-run'],
+  removing: ['Suppression', 's-warn'],
+  failed: ['Échec', 's-err']
+};
+const BUSY = ['testing', 'waiting', 'running', 'rebooting', 'removing'];
+
+function esc(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+async function api(method, path, body) {
+  const opts = { method, headers: { 'Content-Type': 'application/json' } };
+  if (body !== undefined) opts.body = JSON.stringify(body);
+  const r = await fetch(path, opts);
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || 'Erreur');
+  return j;
+}
+
+function render(s) {
+  state = s;
+  if (!clusterLoaded) {
+    document.getElementById('clusterName').value = s.cluster;
+    clusterLoaded = true;
+  }
+  const masters = s.nodes.filter(n => n.role === 'master').length;
+  document.getElementById('summary').textContent = masters + ' master(s) · ' + (s.nodes.length - masters) + ' worker(s)';
+  document.getElementById('noNodes').style.display = s.nodes.length ? 'none' : 'block';
+
+  const rows = s.nodes.map(n => {
+    const st = STATUS[n.status] || STATUS.idle;
+    const label = n.status === 'running' ? 'En cours' : st[0];
+    return '<div class="row ' + (n.id === selectedId ? 'sel' : '') + '" onclick="select(' + n.id + ')">' +
+      '<div><div class="name">' + esc(n.name) + '</div><div class="sub">' + (n.ssh_ok ? 'SSH OK' : 'SSH non vérifié') + '</div></div>' +
+      '<div class="mono">' + esc(n.ip) + '</div>' +
+      '<div><span class="pill ' + (n.role === 'master' ? 'p-master' : 'p-worker') + '">' + n.role + '</span></div>' +
+      '<div><span class="pill ' + st[1] + '">' + label + '</span></div></div>';
+  }).join('');
+  document.getElementById('nodeRows').innerHTML = rows;
+
+  const installable = s.nodes.some(n => n.status === 'idle' && n.ssh_ok);
+  const anyBusy = s.nodes.some(n => BUSY.includes(n.status));
+  document.getElementById('startBtn').disabled = !installable && !anyBusy;
+  document.getElementById('startBtn').textContent = anyBusy ? 'Installation en cours…' : "Démarrer l'installation";
+
+  const sel = s.nodes.find(n => n.id === selectedId);
+  if (!sel) {
+    selectedId = null;
+    document.getElementById('selName').textContent = '';
+    document.getElementById('selLog').textContent = 'Aucun nœud sélectionné';
+    document.getElementById('detailEmpty').style.display = 'block';
+    document.getElementById('detailBody').style.display = 'none';
+    return;
+  }
+  renderDetail(sel, masters);
+}
+
+function renderConf(n) {
+  const el = document.getElementById('dConf');
+  const c = n.config;
+  if (!c || !c.verdict) { el.style.display = 'none'; el.innerHTML = ''; return; }
+  const tones = { clean: ['#e6f6ec', '#1a7f37'], partial: ['#fdf3e1', '#8a5a00'], cluster: ['#fde8e8', '#b42318'] };
+  const t = tones[c.verdict] || tones.clean;
+  const yes = v => v === 'yes';
+  const rows = [
+    ['Hôte', c.host],
+    ['Système', c.os],
+    ['Noyau', c.kernel + ' · ' + c.arch],
+    ['CPU / RAM', c.cpu + ' vCPU · ' + c.mem_mb + ' Mo'],
+    ['Swap', c.swap === '0' ? 'désactivé' : 'actif'],
+    ['kubeadm', c.kubeadm_version || (yes(c.kubeadm_bin) ? 'présent' : 'absent')],
+    ['kubelet', (c.kubelet_version || 'absent') + ' · service ' + (c.kubelet_svc || 'absent')],
+    ['containerd', c.containerd || 'absent'],
+    ['Conteneurs', c.pods],
+    ['Cluster', yes(c.joined) ? 'membre de ' + (c.api_server || 'un cluster') : 'aucun'],
+    ['Plan de contrôle', yes(c.control_plane) ? 'oui' : 'non'],
+    ['br_netfilter', c.br_netfilter !== '0' ? 'chargé' : 'non chargé'],
+    ['ip_forward', c.ip_forward === '1' ? 'activé' : 'désactivé'],
+  ];
+  const warns = (c.warnings || []).map(w => '<div class="warn" style="margin-top:6px">' + esc(w) + '</div>').join('');
+  el.style.display = 'block';
+  el.innerHTML =
+    '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">' +
+    '<div style="font-weight:700;font-size:13px">Configuration détectée</div>' +
+    '<span class="pill" style="background:' + t[0] + ';color:' + t[1] + '">' + esc(c.verdict_label) + '</span></div>' +
+    '<table style="width:100%;border-collapse:collapse;font-size:12px">' +
+    rows.map(r => '<tr><td style="padding:4px 8px 4px 0;color:#6b7385;width:40%">' + r[0] + '</td><td class="mono">' + esc(r[1] || '') + '</td></tr>').join('') +
+    '</table>' + warns;
+}
+
+function renderDetail(n, masters) {
+  const busy = BUSY.includes(n.status);
+  const st = STATUS[n.status] || STATUS.idle;
+  document.getElementById('detailEmpty').style.display = 'none';
+  document.getElementById('detailBody').style.display = 'flex';
+  document.getElementById('selName').textContent = n.name;
+  const logEl = document.getElementById('selLog');
+  const atBottom = logEl.scrollTop + logEl.clientHeight >= logEl.scrollHeight - 20;
+  logEl.textContent = n.log || '(journal vide)';
+  if (atBottom) logEl.scrollTop = logEl.scrollHeight;
+
+  document.getElementById('dName').textContent = n.name;
+  const dRole = document.getElementById('dRole');
+  dRole.textContent = n.role;
+  dRole.className = 'pill ' + (n.role === 'master' ? 'p-master' : 'p-worker');
+  document.getElementById('dIp').textContent = n.ip;
+  const dStatus = document.getElementById('dStatus');
+  dStatus.textContent = n.status === 'running' ? 'En cours' : st[0];
+  dStatus.className = 'pill ' + st[1];
+
+  const warn = document.getElementById('dWarn');
+  if (n.role === 'master') {
+    warn.style.display = 'block';
+    warn.textContent = masters <= 1
+      ? 'Dernier master : le retrait est refusé.'
+      : 'Retrait de master non supporté dans cette version.';
+  } else {
+    warn.style.display = 'none';
+  }
+
+  renderConf(n);
+  document.getElementById('bTest').disabled = busy;
+  document.getElementById('bCordon').disabled = busy || n.status !== 'ready';
+  document.getElementById('bUncordon').disabled = busy || n.status !== 'cordoned';
+  document.getElementById('bRestart').disabled = busy;
+  document.getElementById('bJoin').disabled = busy || n.role !== 'worker';
+  document.getElementById('bRemove').disabled = busy || n.role !== 'worker';
+  const ad = document.getElementById('bAdopt');
+  ad.style.display = n.role === 'master' ? 'inline-block' : 'none';
+  ad.textContent = n.adopt ? 'Décocher : master à installer' : 'Cocher : master déjà installé (conserver)';
+  ad.disabled = busy;
+  document.getElementById('bDetach').disabled = busy;
+
+  const join = document.getElementById('dJoin');
+  if (n.join_cmd) {
+    join.style.display = 'block';
+    join.textContent = n.join_cmd;
+  } else {
+    join.style.display = 'none';
+  }
+}
+
+async function load() {
+  try { render(await api('GET', '/api/state')); } catch (e) { /* serveur indisponible : on réessaie */ }
+}
+
+async function post(path) {
+  showErr('');
+  try { render(await api('POST', path)); } catch (e) { showErr(e.message); }
+}
+
+function showErr(msg) {
+  document.getElementById('actErr').textContent = msg;
+}
+
+function select(id) {
+  selectedId = id;
+  document.getElementById('actErr').textContent = '';
+  load();
+}
+
+async function act(action) {
+  if (selectedId === null) return;
+  showErr('');
+  try {
+    const path = '/api/nodes/' + selectedId + (action === 'join' ? '/join' : '/' + action);
+    render(await api('POST', path));
+  } catch (e) { showErr(e.message); }
+}
+
+async function removeNode() {
+  if (selectedId === null) return;
+  showErr('');
+  try { render(await api('DELETE', '/api/nodes/' + selectedId)); selectedId = null; }
+  catch (e) { showErr(e.message); }
+}
+
+async function testAll() {
+  showErr('');
+  for (const n of state.nodes) {
+    if (!BUSY.includes(n.status)) {
+      try { await api('POST', '/api/nodes/' + n.id + '/test'); } catch (e) { showErr(e.message); }
+    }
+  }
+  load();
+}
+
+async function setCluster(name) {
+  try { render(await api('POST', '/api/cluster', { name: name.trim() })); }
+  catch (e) { showErr(e.message); }
+}
+
+function setRole(r) {
+  role = r;
+  document.getElementById('rbMaster').className = 'rb' + (r === 'master' ? ' on' : '');
+  document.getElementById('rbWorker').className = 'rb' + (r === 'worker' ? ' on' : '');
+}
+
+async function addNode() {
+  document.getElementById('formErr').textContent = '';
+  const body = {
+    ip: document.getElementById('fIp').value,
+    name: document.getElementById('fName').value,
+    user: document.getElementById('fUser').value,
+    password: document.getElementById('fPass').value,
+    sudo_password: document.getElementById('fSudo').value,
+    role: role,
+    adopt: document.getElementById('fAdopt').checked
+  };
+  try {
+    const s = await api('POST', '/api/nodes', body);
+    document.getElementById('fIp').value = '';
+    document.getElementById('fName').value = '';
+    document.getElementById('fPass').value = '';
+    document.getElementById('fSudo').value = '';
+    document.getElementById('fAdopt').checked = false;
+    render(s);
+  } catch (e) {
+    document.getElementById('formErr').textContent = e.message;
+  }
+}
+
+function selectedNode() {
+  return state ? state.nodes.find(n => n.id === selectedId) : undefined;
+}
+
+async function toggleAdopt() {
+  const n = selectedNode();
+  if (!n) return;
+  document.getElementById('actErr').textContent = '';
+  try {
+    render(await api('POST', '/api/nodes/' + n.id + '/adopt', { adopt: !n.adopt }));
+  } catch (e) {
+    document.getElementById('actErr').textContent = e.message;
+  }
+}
+
+async function detachNode() {
+  const n = selectedNode();
+  if (!n) return;
+  if (!confirm('Retirer ' + n.name + ' de l\'application ? Le nœud ne sera pas modifié.')) return;
+  document.getElementById('actErr').textContent = '';
+  try {
+    selectedId = null;
+    render(await api('POST', '/api/nodes/' + n.id + '/detach', {}));
+  } catch (e) {
+    document.getElementById('actErr').textContent = e.message;
+  }
+}
+
+let joinCmd = '';
+let joinShown = false;
+
+function renderJoin() {
+  const el = document.getElementById('joinVal');
+  el.textContent = joinCmd ? (joinShown ? joinCmd : '•'.repeat(48)) : '(aucune commande récupérée)';
+  document.getElementById('joinToggle').disabled = !joinCmd;
+  document.getElementById('joinCopy').disabled = !joinCmd;
+  document.getElementById('joinToggle').textContent = joinShown ? 'Masquer' : 'Afficher';
+}
+
+async function fetchJoin() {
+  document.getElementById('joinErr').textContent = '';
+  try {
+    const r = await api('POST', '/api/join', {});
+    joinCmd = r.join;
+    joinShown = false;
+    renderJoin();
+  } catch (e) {
+    document.getElementById('joinErr').textContent = e.message;
+  }
+}
+
+function toggleJoin() {
+  joinShown = !joinShown;
+  renderJoin();
+}
+
+function copyJoin() {
+  if (joinCmd && navigator.clipboard) navigator.clipboard.writeText(joinCmd);
+}
+
+let currentView = 'nodes';
+let tenants = [];
+let selT = null;
+let vcs = [];
+let selV = null;
+
+function sv(v) { return v === null || v === undefined ? '' : String(v); }
+
+function switchView(v) {
+  currentView = v;
+  for (const id of ['nodes', 'tenants', 'vc']) {
+    document.getElementById('view-' + id).style.display = id === v ? 'flex' : 'none';
+  }
+  document.querySelectorAll('.navb').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  document.getElementById('nodeActions').style.display = v === 'nodes' ? 'flex' : 'none';
+  if (v === 'tenants') loadTenants();
+  if (v === 'vc') { loadVc(); pollVlog(); }
+}
+
+function tErr(m) { document.getElementById('tActErr').textContent = m; }
+function vcErr(m) { document.getElementById('vcActErr').textContent = m; }
+
+function qv(q, k) {
+  if (!q) return '—';
+  const used = (q.used && q.used[k]) || '0';
+  const hard = (q.hard && q.hard[k]) || '—';
+  return used + ' / ' + hard;
+}
+
+async function loadTenants() {
+  try {
+    const j = await api('GET', '/api/tenants');
+    tenants = j.tenants;
+    renderTenants();
+    if (selT) showTenant();
+  } catch (e) { tErr(e.message); }
+}
+
+function renderTenants() {
+  document.getElementById('tenantRows').innerHTML = tenants.map(t =>
+    '<div class="row ' + (t.name === selT ? 'sel' : '') + '" style="grid-template-columns:1.2fr 1fr 1fr .8fr" onclick="selectTenant(\'' + esc(t.name) + '\')">' +
+      '<div><div class="name">' + esc(t.name) + '</div><div class="sub">' + t.pods + ' pod(s)</div></div>' +
+      '<div class="mono">' + esc(qv(t.quota, 'requests.cpu')) + '</div>' +
+      '<div class="mono">' + esc(qv(t.quota, 'requests.memory')) + '</div>' +
+      '<div><span class="pill ' + (t.suspended ? 's-warn' : 's-ok') + '">' + (t.suspended ? 'Suspendu' : 'Actif') + '</span></div>' +
+    '</div>').join('');
+  document.getElementById('noTenants').style.display = tenants.length ? 'none' : 'block';
+}
+
+function selectTenant(n) { selT = n; renderTenants(); showTenant(); }
+
+function showTenant() {
+  const t = tenants.find(x => x.name === selT);
+  if (!t) {
+    selT = null;
+    document.getElementById('tActions').style.display = 'none';
+    document.getElementById('tName').textContent = '';
+    document.getElementById('tDetail').textContent = 'Sélectionnez un espace de noms';
+    return;
+  }
+  document.getElementById('tActions').style.display = 'flex';
+  document.getElementById('tTitle').textContent = t.name;
+  document.getElementById('tName').textContent = t.name;
+  document.getElementById('tDetail').textContent = JSON.stringify(t, null, 2);
+  const qCpu = document.getElementById('qCpu');
+  if (qCpu.dataset.for !== t.name) {
+    const h = (t.quota && t.quota.hard) || {};
+    document.getElementById('qCpu').value = h['requests.cpu'] || '';
+    document.getElementById('qMem').value = h['requests.memory'] || '';
+    document.getElementById('qPods').value = h.pods || '';
+    qCpu.dataset.for = t.name;
+  }
+  document.getElementById('tSusp').disabled = t.suspended;
+  document.getElementById('tRes').disabled = !t.suspended;
+}
+
+async function createTenant() {
+  document.getElementById('tCreateErr').textContent = '';
+  try {
+    const r = await api('POST', '/api/tenants', {
+      name: document.getElementById('tNew').value,
+      cpu: document.getElementById('tCpu').value,
+      memory: document.getElementById('tMem').value,
+      pods: document.getElementById('tPods').value
+    });
+    document.getElementById('tNew').value = '';
+    document.getElementById('tDetail').textContent = r.output || 'Espace créé.';
+    loadTenants();
+  } catch (e) { document.getElementById('tCreateErr').textContent = e.message; }
+}
+
+async function updateQuota() {
+  tErr('');
+  try {
+    await api('POST', '/api/tenants/' + selT + '/quota', {
+      cpu: document.getElementById('qCpu').value,
+      memory: document.getElementById('qMem').value,
+      pods: document.getElementById('qPods').value
+    });
+    document.getElementById('qCpu').dataset.for = '';
+    loadTenants();
+  } catch (e) { tErr(e.message); }
+}
+
+async function suspendTenant() {
+  tErr('');
+  try { await api('POST', '/api/tenants/' + selT + '/suspend'); loadTenants(); }
+  catch (e) { tErr(e.message); }
+}
+
+async function resumeTenant() {
+  tErr('');
+  try { await api('POST', '/api/tenants/' + selT + '/resume'); loadTenants(); }
+  catch (e) { tErr(e.message); }
+}
+
+async function deleteTenant() {
+  tErr('');
+  const c = document.getElementById('tConfirm').value;
+  if (c !== selT) { tErr("Tapez le nom exact de l'espace pour confirmer."); return; }
+  try {
+    await api('POST', '/api/tenants/' + selT + '/delete', { confirm: c });
+    document.getElementById('tConfirm').value = '';
+    selT = null;
+    loadTenants();
+  } catch (e) { tErr(e.message); }
+}
+
+async function loadVc() {
+  try {
+    const j = await api('GET', '/api/vclusters');
+    document.getElementById('vcInstall').style.display = j.installed ? 'none' : 'flex';
+    vcs = j.vclusters;
+    renderVc();
+  } catch (e) { vcErr(e.message); }
+}
+
+function renderVc() {
+  document.getElementById('vcRows').innerHTML = vcs.map(v =>
+    '<div class="row ' + (v.name === selV ? 'sel' : '') + '" style="grid-template-columns:1.2fr 1fr .8fr .8fr" onclick="selectVc(\'' + esc(sv(v.name)) + '\')">' +
+      '<div class="name">' + esc(sv(v.name)) + '</div>' +
+      '<div class="mono">' + esc(sv(v.namespace)) + '</div>' +
+      '<div>' + esc(sv(v.status)) + '</div>' +
+      '<div class="mono">' + esc(sv(v.version)) + '</div>' +
+    '</div>').join('');
+  document.getElementById('noVc').style.display = vcs.length ? 'none' : 'block';
+}
+
+function selectVc(n) {
+  selV = n;
+  renderVc();
+  const v = vcs.find(x => sv(x.name) === n);
+  document.getElementById('vcActions').style.display = v ? 'flex' : 'none';
+  document.getElementById('vcTitle').textContent = n;
+}
+
+function currentVc() { return vcs.find(x => sv(x.name) === selV); }
+
+async function createVc() {
+  document.getElementById('vCreateErr').textContent = '';
+  try {
+    await api('POST', '/api/vclusters', {
+      name: document.getElementById('vNew').value,
+      namespace: document.getElementById('vNs').value
+    });
+    document.getElementById('vNew').value = '';
+    pollVlog();
+  } catch (e) { document.getElementById('vCreateErr').textContent = e.message; }
+}
+
+async function vcAction(action) {
+  vcErr('');
+  const v = currentVc();
+  if (!v) return;
+  try {
+    await api('POST', '/api/vclusters/action', {
+      action: action,
+      name: sv(v.name),
+      namespace: sv(v.namespace),
+      confirm: document.getElementById('vcConfirm').value
+    });
+    if (action === 'delete') { document.getElementById('vcConfirm').value = ''; selV = null; }
+    pollVlog();
+  } catch (e) { vcErr(e.message); }
+}
+
+async function installVc() {
+  vcErr('');
+  try { await api('POST', '/api/vclusters/install'); pollVlog(); }
+  catch (e) { vcErr(e.message); }
+}
+
+async function pollVlog() {
+  try {
+    const j = await api('GET', '/api/vclusters/log');
+    const el = document.getElementById('vcLog');
+    el.textContent = j.log || '(vide)';
+    el.scrollTop = el.scrollHeight;
+  } catch (e) { /* on réessaie au prochain cycle */ }
+}
+
+setInterval(() => {
+  if (currentView === 'tenants') loadTenants();
+  if (currentView === 'vc') { loadVc(); pollVlog(); }
+}, 5000);
+
+load();
+setInterval(load, 1500);
+</script>
+</body>
+</html>
